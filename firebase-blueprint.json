@@ -1,0 +1,108 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a user profile in the chat system.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "username": { "type": "string" },
+        "phone": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "bio": { "type": "string" },
+        "online": { "type": "boolean" },
+        "lastSeen": { "type": "number", "format": "timestamp" },
+        "status": { "type": "string" },
+        "blockedUsers": { "type": "object" },
+        "isAdmin": { "type": "boolean" },
+        "isBlocked": { "type": "boolean" },
+        "blockedUntil": { "type": "number", "format": "timestamp" }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "Represents a conversation between users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["private", "group"] },
+        "name": { "type": "string" },
+        "members": { "type": "object" },
+        "lastMessage": { "type": "string" },
+        "lastMessageTime": { "type": "number", "format": "timestamp" },
+        "lastMessageSender": { "type": "string" },
+        "createdAt": { "type": "number", "format": "timestamp" }
+      },
+      "required": ["id", "type", "members"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A single message in a chat.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "number", "format": "timestamp" },
+        "type": { "type": "string", "enum": ["text", "image", "video", "file", "ai"] }
+      },
+      "required": ["chatId", "senderId", "text", "timestamp"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "A user story or status update.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "number", "format": "timestamp" },
+        "expiresAt": { "type": "number", "format": "timestamp" }
+      },
+      "required": ["id", "userId", "imageUrl", "timestamp", "expiresAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "A user report about another user or chat.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "reportedUserId": { "type": "string" },
+        "chatId": { "type": "string" },
+        "reason": { "type": "string" },
+        "messages": { "type": "array" },
+        "timestamp": { "type": "number", "format": "timestamp" }
+      },
+      "required": ["id", "reporterId", "reportedUserId", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/chats/{chatId}": {
+      "schema": "Chat",
+      "description": "Conversations"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Messages within a chat"
+    },
+    "/stories/{storyId}": {
+      "schema": "Story",
+      "description": "User status updates"
+    },
+    "/reports/{reportId}": {
+      "schema": "Report",
+      "description": "User reports for admins"
+    }
+  }
+}

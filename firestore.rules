@@ -1,0 +1,101 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'elpoppr2010@gmail.com';
+    }
+
+    // User Rules
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['uid', 'name', 'email']) &&
+               data.uid is string &&
+               (data.uid == request.auth.uid || data.uid == 'AI_BOT_UID') &&
+               data.name is string && data.name.size() <= 100 &&
+               data.email is string && data.email.size() <= 100;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if (isOwner(userId) || userId == 'AI_BOT_UID') && isValidUser(request.resource.data);
+      
+      // Allow user updates (preventing changes to admin/block status)
+      allow update: if isOwner(userId) && 
+                    !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isBlocked', 'blockedUntil']) &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasAny(['name', 'avatarUrl', 'online', 'lastSeen', 'status', 'username', 'phone', 'bio', 'blockedUsers']);
+
+      // Admin updates: can block/unblock users
+      allow update: if isAdmin() && 
+                    (request.resource.data.diff(resource.data).affectedKeys().hasAny(['isBlocked', 'blockedUntil']));
+    }
+
+    // Chat Rules
+    match /chats/{chatId} {
+      function getChat() {
+        return get(/databases/$(database)/documents/chats/$(chatId)).data;
+      }
+
+      function isMember() {
+        return isSignedIn() && (getChat().members[request.auth.uid] == true || isAdmin());
+      }
+
+      function isChatMember() {
+        return isSignedIn() && (resource.data.members[request.auth.uid] == true || isAdmin());
+      }
+
+      allow read: if isChatMember();
+      allow create: if isSignedIn() && request.resource.data.members[request.auth.uid] == true;
+      allow update: if isChatMember() && 
+                    (
+                      request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastMessage', 'lastMessageTime', 'lastMessageSender']) ||
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+                    );
+      
+      match /messages/{messageId} {
+        function isValidMessage(data) {
+          return data.keys().hasAll(['chatId', 'senderId', 'text', 'timestamp']) &&
+                 data.chatId == chatId &&
+                 (data.senderId == request.auth.uid || data.senderId == 'AI_BOT_UID') &&
+                 data.text is string && data.text.size() <= 5000 &&
+                 (data.timestamp == request.time || data.timestamp == null); // Allow null for local-only, but usually serverTime
+        }
+
+        allow read: if isMember();
+        allow create: if isMember() && isValidMessage(request.resource.data);
+        allow update: if isMember() && 
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']) &&
+                      (request.resource.data.readBy[request.auth.uid] != null);
+      }
+    }
+
+    // Story Rules
+    match /stories/{storyId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    // Report Rules
+    match /reports/{reportId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn();
+    }
+  }
+}

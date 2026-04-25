@@ -1,0 +1,9 @@
+{
+  "name": "EXA Chat",
+  "description": "A high-performance chat application featuring real-time messaging,and secure authentication.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": []
+}
